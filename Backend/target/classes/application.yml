@@ -1,0 +1,21 @@
+spring:
+  config:
+    import: optional:file:./application-secrets.yml
+  application:
+    name: paytrixia-backend
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:}
+      database: ${MONGODB_DATABASE:paytrixia}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${JWT_ISSUER:paytrixia-backend}
+
+server:
+  port: 8080
+
+paytrixia:
+  security:
+    jwt-secret: ${JWT_SECRET:change-this-to-a-strong-32-char-secret}

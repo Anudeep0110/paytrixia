@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 type NavItem = {
@@ -10,7 +10,7 @@ type NavItem = {
 };
 
 const navItems: NavItem[] = [
-  { label: "Dashboard", href: "/" },
+  { label: "Dashboard", href: "/dashboard" },
   { label: "Employees", href: "/employees" },
   { label: "Scenario Builder", href: "/scenario-builder" },
   { label: "Rule Library", href: "/rule-library" },
@@ -20,25 +20,77 @@ const navItems: NavItem[] = [
 ];
 
 function isActive(pathname: string, href: string): boolean {
-  if (href === "/") {
-    return pathname === "/";
-  }
-
   return pathname.startsWith(href);
 }
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [userName] = useState(() => {
+    if (typeof window === "undefined") {
+      return "Admin";
+    }
+    const raw = window.localStorage.getItem("paytrixia-user");
+    if (!raw) {
+      return "Admin";
+    }
+    try {
+      const parsed = JSON.parse(raw) as { name?: string };
+      return parsed?.name || "Admin";
+    } catch {
+      return "Admin";
+    }
+  });
+  const isPublicRoute = pathname === "/" || pathname === "/login" || pathname === "/signup";
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
 
+  useEffect(() => {
+    const token = window.localStorage.getItem("paytrixia-access-token");
+
+    if (!isPublicRoute && !token) {
+      router.replace("/login");
+      return;
+    }
+
+    if ((pathname === "/login" || pathname === "/signup") && token) {
+      router.replace("/dashboard");
+    }
+  }, [isPublicRoute, pathname, router]);
+
   const toggleTheme = () => {
     const nextTheme = theme === "dark" ? "light" : "dark";
     setTheme(nextTheme);
   };
+
+  const logout = () => {
+    window.localStorage.removeItem("paytrixia-access-token");
+    window.localStorage.removeItem("paytrixia-user");
+    router.push("/login");
+  };
+
+  if (isPublicRoute) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <main>{children}</main>
+      </div>
+    );
+  }
+
+  const token =
+    typeof window === "undefined"
+      ? null
+      : window.localStorage.getItem("paytrixia-access-token");
+  if (!token) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background text-foreground">
+        <p className="text-sm text-muted">Loading workspace...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -137,8 +189,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 className="h-10 rounded-lg border border-border bg-white px-3 text-sm font-medium dark:bg-slate-900 dark:text-slate-100"
+                onClick={logout}
+                title="Logout"
               >
-                Anudeep G
+                {userName}
               </button>
             </div>
           </header>
